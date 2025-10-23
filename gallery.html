@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>UVA SDS • Lanternfly Image Uploader & Gallery</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #fafafa;
+      margin: 0;
+      padding: 0;
+    }
+    header {
+      background-color: #232D4B;
+      color: white;
+      padding: 1rem;
+      text-align: center;
+    }
+    main {
+      max-width: 800px;
+      margin: 2rem auto;
+      padding: 1rem;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    h1, h2 {
+      color: #232D4B;
+    }
+    .controls {
+      margin-bottom: 1rem;
+    }
+    input[type="file"] {
+      margin-right: 1rem;
+    }
+    button {
+      background-color: #E57200;
+      color: white;
+      border: none;
+      padding: 0.5rem 1rem;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 1rem;
+    }
+    .gallery-item {
+      text-align: center;
+    }
+    .gallery-item img {
+      width: 100%;
+      height: auto;
+      border-radius: 4px;
+    }
+    .caption {
+      font-size: 0.9rem;
+      color: #4b5563;
+      margin-top: 0.5rem;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>UVA SDS • Lanternfly Field Images</h1>
+    <p>Public gallery (read) · Authenticated upload (write)</p>
+  </header>
+  <main>
+    <section>
+      <h2>Upload an Image</h2>
+      <div class="controls">
+        <input type="file" id="f" accept="image/*" capture="environment" />
+        <button onclick="send()">Upload</button>
+      </div>
+    </section>
+    <section>
+      <h2>Gallery</h2>
+      <div id="gallery" class="gallery"></div>
+    </section>
+  </main>
+  <script>
+    async function send() {
+      const fileInput = document.getElementById("f");
+      const file = fileInput.files[0];
+      if (!file) {
+        alert("Choose a file first.");
+        return;
+      }
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const r = await fetch("/api/v1/upload", { method: "POST", body: fd });
+        const j = await r.json();
+        if (!r.ok || !j.ok) throw new Error(j.error || "Upload failed");
+        alert("Uploaded: " + j.url);
+        fileInput.value = "";
+        await loadGallery();
+      } catch (err) {
+        alert("Upload error: " + err.message);
+      }
+    }
+
+    async function loadGallery() {
+      const gallery = document.getElementById("gallery");
+      gallery.innerHTML = "<p>Loading...</p>";
+      try {
+        const r = await fetch("/api/v1/gallery");
+        const j = await r.json();
+        if (!r.ok || !j.ok) throw new Error(j.error || "Failed to load gallery");
+        gallery.innerHTML = "";
+        j.gallery.forEach(url => {
+          const item = document.createElement("div");
+          item.className = "gallery-item";
+          const img = document.createElement("img");
+          img.src = url;
+          img.alt = "Lanternfly observation";
+          const cap = document.createElement("div");
+          cap.className = "caption";
+          cap.textContent = url.split("/").pop();
+          item.appendChild(img);
+          item.appendChild(cap);
+          gallery.appendChild(item);
+        });
+      } catch (err) {
+        gallery.innerHTML = "<p>Could not load gallery: " + err.message + "</p>";
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", loadGallery);
+  </script>
+</body>
+</html>
